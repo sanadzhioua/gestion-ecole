@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mon École Étoilée - Gestion Scolaire</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Nunito -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        // Import the functions you need from the SDKs you need
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, collection, onSnapshot, doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, writeBatch, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        // NOUVEAU: Importer les fonctions d'authentification
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        
+        const firebaseConfig = {
+          apiKey: "AIzaSyC25s_Los0sQyc9Vd2NXpcqGSuueiCDwFY",
+          authDomain: "ecole-c2ed9.firebaseapp.com",
+          projectId: "ecole-c2ed9",
+          storageBucket: "ecole-c2ed9.firebasestorage.app",
+          messagingSenderId: "169090829215",
+          appId: "1:169090829215:web:5cf115caab562322c70baa",
+          measurementId: "G-QPJLF78MBB"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        // NOUVEAU: Initialiser l'authentification
+        const auth = getAuth(app);
+
+        // Exporter les fonctions pour qu'elles soient accessibles globalement
+        window.db = db;
+        window.auth = auth; // Rendre auth disponible globalement
+        window.firebase = {
+            collection, onSnapshot, doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, writeBatch, getDocs,
+            // NOUVEAU: Exporter les fonctions d'authentification
+            onAuthStateChanged, signInWithEmailAndPassword, signOut
+        };
+
+    </script>
+
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #0f172a;
+        }
+        .nav-link.active {
+            background-color: #f97316;
+            color: white;
+        }
+        .detail-tab-link.active {
+            border-color: #f97316;
+            color: #f97316;
+        }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #f97316; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #fb923c; }
+        .modal { display: none; }
+        .modal.active { display: flex; }
+        
+        .attendance-btn.selected-present { background-color: #22c55e; color: white; }
+        .attendance-btn.selected-late { background-color: #f59e0b; color: white; }
+        .attendance-btn.selected-absent { background-color: #ef4444; color: white; }
+        .session-paid { 
+            background-color: #166534 !important;
+            color: #dcfce7;
+            border: 1px solid #22c55e;
+        }
+        #loader {
+            display: flex;
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.9);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            color: #f97316;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        /* NOUVEAU: Styles pour la page de connexion */
+        #login-page {
+            display: flex;
+        }
+        #main-app {
+            display: none;
+        }
+    </style>
+</head>
+<body class="text-slate-300">
+
+    <!-- NOUVEAU: Page de connexion -->
+    <div id="login-page" class="h-screen w-screen flex items-center justify-center bg-slate-900">
+        <div class="w-full max-w-md bg-slate-800 p-8 rounded-2xl shadow-2xl shadow-orange-500/10">
+            <div class="flex items-center justify-center mb-8">
+                <img src="https://placehold.co/50x50/f97316/white?text=🚀" alt="Logo fusée" class="rounded-full mr-3" onerror="this.onerror=null;this.src='https://placehold.co/50x50/f97316/white?text=X';">
+                <h1 class="text-3xl font-extrabold text-white">École Étoilée</h1>
+            </div>
+            <h2 class="text-2xl font-bold text-center text-white mb-2">Connexion</h2>
+            <p class="text-center text-slate-400 mb-6">Accédez à votre tableau de bord.</p>
+            <form id="login-form">
+                <div class="space-y-4">
+                    <div>
+                        <label for="email" class="block text-sm font-medium text-slate-400 mb-1">Adresse e-mail</label>
+                        <input type="email" id="email" name="email" required class="w-full bg-slate-700 border-none rounded-lg py-3 px-4 text-white focus:ring-2 focus:ring-orange-500" placeholder="exemple@email.com">
+                    </div>
+                    <div>
+                        <label for="password" class="block text-sm font-medium text-slate-400 mb-1">Mot de passe</label>
+                        <input type="password" id="password" name="password" required class="w-full bg-slate-700 border-none rounded-lg py-3 px-4 text-white focus:ring-2 focus:ring-orange-500" placeholder="********">
+                    </div>
+                </div>
+                <div id="login-error" class="text-red-400 text-sm mt-4 text-center"></div>
+                <div class="mt-8">
+                    <button type="submit" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-lg transition-transform hover:scale-105">
+                        Se connecter
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <div id="loader">
+        <div class="flex flex-col items-center">
+             <i data-lucide="rocket" class="animate-bounce h-16 w-16 mb-4"></i>
+             <span>Connexion à la base de données...</span>
+        </div>
+    </div>
+
+    <!-- NOUVEAU: Conteneur principal de l'application -->
+    <div id="main-app" class="flex h-screen bg-slate-900">
+        <!-- Barre de navigation latérale -->
+        <aside class="w-64 flex-shrink-0 bg-slate-800 p-4 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-center mb-8">
+                    <img src="https://placehold.co/50x50/f97316/white?text=🚀" alt="Logo fusée" class="rounded-full mr-3" onerror="this.onerror=null;this.src='https://placehold.co/50x50/f97316/white?text=X';">
+                    <h1 class="text-2xl font-extrabold text-white">École Étoilée</h1>
+                </div>
+                <nav id="main-nav" class="space-y-2">
+                    <a href="#" class="nav-link active flex items-center px-4 py-3 rounded-lg text-slate-300 hover:bg-slate-700 transition-colors" data-section="dashboard">
+                        <i data-lucide="layout-dashboard" class="mr-3"></i> Tableau de bord
+                    </a>
+                    <a href="#" class="nav-link flex items-center px-4 py-3 rounded-lg text-slate-300 hover:bg-slate-700 transition-colors" data-section="classes">
+                        <i data-lucide="planet" class="mr-3"></i> Classes
+                    </a>
+                    <a href="#" class="nav-link flex items-center px-4 py-3 rounded-lg text-slate-300 hover:bg-slate-700 transition-colors" data-section="students">
+                        <i data-lucide="users" class="mr-3"></i> Élèves
+                    </a>
+                     <a href="#" class="nav-link flex items-center px-4 py-3 rounded-lg text-slate-300 hover:bg-slate-700 transition-colors" data-section="attendance">
+                        <i data-lucide="user-check" class="mr-3"></i> Présence
+                    </a>
+                    <a href="#" class="nav-link flex items-center px-4 py-3 rounded-lg text-slate-300 hover:bg-slate-700 transition-colors" data-section="schedule">
+                        <i data-lucide="calendar-days" class="mr-3"></i> Emploi du temps
+                    </a>
+                    <a href="#" class="nav-link flex items-center px-4 py-3 rounded-lg text-slate-300 hover:bg-slate-700 transition-colors" data-section="payments">
+                        <i data-lucide="credit-card" class="mr-3"></i> Paiements
+                    </a>
+                </nav>
+            </div>
+            <div class="p-4 bg-slate-700 rounded-lg text-center">
+                <p id="user-email" class="font-bold text-white"></p>
+                <p class="text-sm text-slate-400">Directeur</p>
+                <!-- NOUVEAU: Bouton de déconnexion -->
+                <button id="logout-btn" class="mt-4 w-full bg-red-500 hover:bg-red-600 text-white text-sm font-bold py-2 px-3 rounded-lg flex items-center justify-center">
+                    <i data-lucide="log-out" class="w-4 h-4 mr-2"></i> Déconnexion
+                </button>
+            </div>
+        </aside>
+
+        <!-- Contenu principal -->
+        <main class="flex-1 p-8 overflow-y-auto">
+            <div id="app-content"></div>
+        </main>
+    </div>
+
+    <!-- MODAL GÉNÉRIQUE -->
+    <div id="app-modal" class="modal fixed inset-0 bg-black bg-opacity-70 items-center justify-center p-4 z-50">
+        <div id="modal-container" class="bg-slate-800 rounded-xl p-8 w-full max-w-lg relative shadow-2xl shadow-orange-500/10">
+            <button id="modal-close-btn" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <i data-lucide="x"></i>
+            </button>
+            <div id="modal-content"></div>
+        </div>
+    </div>
+
+
+    <script type="module">
+    document.addEventListener('DOMContentLoaded', function() {
+        // --- REFERENCES DOM ---
+        const appContent = document.getElementById('app-content');
+        const modal = document.getElementById('app-modal');
+        const modalContent = document.getElementById('modal-content');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+        const mainNav = document.getElementById('main-nav');
+        const loader = document.getElementById('loader');
+        // NOUVEAU: Références pour la connexion
+        const loginPage = document.getElementById('login-page');
+        const mainApp = document.getElementById('main-app');
+        const loginForm = document.getElementById('login-form');
+        const loginError = document.getElementById('login-error');
+        const logoutBtn = document.getElementById('logout-btn');
+        const userEmailDisplay = document.getElementById('user-email');
+
+        // --- FIREBASE REFERENCES ---
+        const { collection, onSnapshot, doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, writeBatch, getDocs } = window.firebase;
+        // NOUVEAU: Références pour l'authentification
+        const { onAuthStateChanged, signInWithEmailAndPassword, signOut } = window.firebase;
+        const db = window.db;
+        const auth = window.auth;
+
+        // --- ÉTAT DE L'APPLICATION (Cache des données Firebase) ---
+        let state = {
+            students: [],
+            classes: [],
+            payments: [],
+            attendance: {}, 
+            notes: {},
+            schedule: {},
+            subjects: [],
+            currentSection: 'dashboard',
+            currentParams: {},
+            unsubscribes: [] // Pour stocker les listeners Firebase
+        };
+
+        // --- GESTION DE L'AUTHENTIFICATION ---
+        onAuthStateChanged(auth, user => {
+            if (user) {
+                // L'utilisateur est connecté
+                console.log("Utilisateur connecté:", user.email);
+                userEmailDisplay.textContent = user.email;
+                loginPage.style.display = 'none';
+                mainApp.style.display = 'flex';
+                // Lancer l'initialisation de l'application principale
+                initApp();
+            } else {
+                // L'utilisateur est déconnecté
+                console.log("Aucun utilisateur connecté.");
+                loginPage.style.display = 'flex';
+                mainApp.style.display = 'none';
+                loader.style.display = 'none';
+                // Arrêter les listeners Firebase pour éviter les erreurs
+                state.unsubscribes.forEach(unsubscribe => unsubscribe());
+                state.unsubscribes = [];
+            }
+            lucide.createIcons();
+        });
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = loginForm.email.value;
+            const password = loginForm.password.value;
+            loginError.textContent = '';
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                // La redirection est gérée par onAuthStateChanged
+            } catch (error) {
+                console.error("Erreur de connexion:", error.code, error.message);
+                if (error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
+                    loginError.textContent = 'Email ou mot de passe incorrect.';
+                } else {
+                    loginError.textContent = 'Une erreur est survenue. Veuillez réessayer.';
+                }
+            }
+        });
+
+        logoutBtn.addEventListener('click', async () => {
+            try {
+                await signOut(auth);
+                // La redirection est gérée par onAuthStateChanged
+            } catch (error) {
+                console.error("Erreur de déconnexion:", error);
+            }
+        });
+
+
+        // --- FONCTIONS DE SYNCHRONISATION FIREBASE ---
+        async function syncData() {
+            // Arrêter les anciens listeners avant d'en créer de nouveaux
+            state.unsubscribes.forEach(unsubscribe => unsubscribe());
+            state.unsubscribes = [];
+
+            const collectionsToSync = ['students', 'classes', 'payments', 'subjects', 'schedule', 'attendance', 'notes'];
+            
+            const unsubscribes = collectionsToSync.map(collName => {
+                return onSnapshot(collection(db, collName), (snapshot) => {
+                    if (['attendance', 'notes', 'schedule'].includes(collName)) {
+                        state[collName] = {};
+                        snapshot.forEach(doc => {
+                            state[collName][doc.id] = { ...doc.data() };
+                        });
+                    } else {
+                        state[collName] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    }
+                    console.log(`Updated ${collName}:`, state[collName]);
+                    render(state.currentSection, state.currentParams);
+                });
+            });
+            
+            state.unsubscribes = unsubscribes; // Stocker les nouveaux listeners
+
+            setTimeout(() => {
+                loader.style.display = 'none';
+                lucide.createIcons();
+            }, 1500);
+        }
+
+
+        // --- CONSTANTES ---
+        const SESSIONS_PER_PAYMENT = 8;
+
+        // --- FONCTIONS UTILITAIRES ---
+        function getAttendancePaymentInfo(studentId) {
+            const studentPayments = state.payments
+                .filter(p => p.studentId === studentId && p.status === 'paid')
+                .sort((a, b) => new Date(a.paymentDate) - new Date(b.paymentDate));
+
+            const studentAttendance = state.attendance[studentId] || {};
+            const presentSessions = Object.entries(studentAttendance)
+                .filter(([, status]) => status === 'present' || status === 'late')
+                .map(([date]) => date)
+                .sort((a, b) => new Date(a) - new Date(b));
+
+            const paidSessionDates = new Set();
+            let totalPaidSessions = studentPayments.length * SESSIONS_PER_PAYMENT;
+
+            for (let i = 0; i < presentSessions.length; i++) {
+                if (i < totalPaidSessions) {
+                    paidSessionDates.add(presentSessions[i]);
+                } else {
+                    break;
+                }
+            }
+            
+            const unpaidPresentSessions = presentSessions.filter(date => !paidSessionDates.has(date));
+            
+            return {
+                paidSessionDates: Array.from(paidSessionDates),
+                unpaidPresentCount: unpaidPresentSessions.length,
+                needsPayment: unpaidPresentSessions.length >= SESSIONS_PER_PAYMENT,
+            };
+        }
+        
+        // --- FONCTIONS DE MODALE ---
+        function openModal(content) {
+            modalContent.innerHTML = content;
+            modal.classList.add('active');
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            modal.classList.remove('active');
+            modalContent.innerHTML = '';
+        }
+
+        // --- TEMPLATES DE CONTENU POUR MODALES ---
+        const modalForms = {
+            class: (classId = null) => {
+                const aClass = classId ? state.classes.find(c => c.id === classId) : null;
+                const title = aClass ? "Modifier la classe" : "Ajouter une nouvelle classe";
+                const colors = ['sky', 'emerald', 'rose', 'blue', 'pink', 'purple', 'amber', 'indigo', 'orange', 'teal'];
+                const icons = ['rocket', 'planet', 'star', 'moon', 'sun', 'comet', 'satellite-dish', 'atom', 'award', 'book-open'];
+                return `
+                    <h2 class="text-2xl font-bold text-white mb-6">${title}</h2>
+                    <form id="class-form" data-id="${classId || ''}">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="name" class="block text-sm font-medium text-slate-400 mb-1">Nom de la classe</label>
+                                <input type="text" id="name" name="name" value="${aClass?.name || ''}" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                            </div>
+                            <div>
+                                <label for="level" class="block text-sm font-medium text-slate-400 mb-1">Niveau</label>
+                                <input type="text" id="level" name="level" value="${aClass?.level || ''}" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500" placeholder="Ex: CE1, 5ème année">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label for="teacher" class="block text-sm font-medium text-slate-400 mb-1">Enseignant(e)</label>
+                                <input type="text" id="teacher" name="teacher" value="${aClass?.teacher || ''}" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                            </div>
+                            <div>
+                                <label for="color" class="block text-sm font-medium text-slate-400 mb-1">Couleur</label>
+                                <select id="color" name="color" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                                    ${colors.map(color => `<option value="${color}" ${aClass?.color === color ? 'selected' : ''} class="capitalize">${color.charAt(0).toUpperCase() + color.slice(1)}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label for="icon" class="block text-sm font-medium text-slate-400 mb-1">Icône</label>
+                                <select id="icon" name="icon" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                                    ${icons.map(icon => `<option value="${icon}" ${aClass?.icon === icon ? 'selected' : ''} class="capitalize">${icon.charAt(0).toUpperCase() + icon.slice(1)}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mt-8 flex justify-end">
+                            <button type="button" class="text-slate-400 mr-4" onclick="document.getElementById('app-modal').classList.remove('active')">Annuler</button>
+                            <button type="submit" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-lg">Enregistrer</button>
+                        </div>
+                    </form>
+                `;
+            },
+            student: (studentId = null) => {
+                const student = studentId ? state.students.find(s => s.id === studentId) : null;
+                const title = student ? "Modifier l'élève" : "Ajouter un nouvel élève";
+                return `
+                    <h2 class="text-2xl font-bold text-white mb-6">${title}</h2>
+                    <form id="student-form" data-id="${studentId || ''}">
+                        <div class="space-y-4">
+                            <div>
+                                <label for="name" class="block text-sm font-medium text-slate-400 mb-1">Nom complet</label>
+                                <input type="text" id="name" name="name" value="${student?.name || ''}" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                            </div>
+                            <div>
+                                <label for="classId" class="block text-sm font-medium text-slate-400 mb-1">Classe</label>
+                                <select id="classId" name="classId" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                                    ${state.classes.map(c => `<option value="${c.id}" ${student?.classId === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label for="parentContact" class="block text-sm font-medium text-slate-400 mb-1">Contact Parent</label>
+                                <input type="tel" id="parentContact" name="parentContact" value="${student?.parentContact || ''}" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                            </div>
+                        </div>
+                        <div class="mt-8 flex justify-end">
+                            <button type="button" class="text-slate-400 mr-4" onclick="document.getElementById('app-modal').classList.remove('active')">Annuler</button>
+                            <button type="submit" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-lg">Enregistrer</button>
+                        </div>
+                    </form>
+                `;
+            },
+            payment: (studentId = null) => {
+                 return `
+                    <h2 class="text-2xl font-bold text-white mb-6">Ajouter un paiement</h2>
+                    <form id="payment-form">
+                        <div class="space-y-4">
+                             <div>
+                                <label for="studentId" class="block text-sm font-medium text-slate-400 mb-1">Élève</label>
+                                <select id="studentId" name="studentId" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                                     <option value="">-- Choisir un élève --</option>
+                                    ${state.students.map(s => `<option value="${s.id}" ${studentId === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label for="feeType" class="block text-sm font-medium text-slate-400 mb-1">Type de frais</label>
+                                <input type="text" id="feeType" name="feeType" value="Scolarité" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                            </div>
+                            <div>
+                                <label for="amount" class="block text-sm font-medium text-slate-400 mb-1">Montant (TND)</label>
+                                <input type="number" id="amount" name="amount" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                            </div>
+                             <div>
+                                <label for="paymentDate" class="block text-sm font-medium text-slate-400 mb-1">Date de paiement</label>
+                                <input type="date" id="paymentDate" name="paymentDate" value="${new Date().toISOString().slice(0,10)}" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                            </div>
+                        </div>
+                        <div class="mt-8 flex justify-end">
+                            <button type="button" class="text-slate-400 mr-4" onclick="document.getElementById('app-modal').classList.remove('active')">Annuler</button>
+                            <button type="submit" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-lg">Enregistrer</button>
+                        </div>
+                    </form>
+                `;
+            },
+            schedule: (classId, key) => {
+                const [hour, day] = key.split('_');
+                const classSchedule = state.schedule[classId] || {};
+                const entry = classSchedule[key];
+                return `
+                    <h2 class="text-2xl font-bold text-white mb-6">Planifier un cours</h2>
+                    <p class="text-slate-400 mb-4">Classe: <span class="font-bold text-white">${state.classes.find(c=>c.id === classId).name}</span> | Jour: <span class="font-bold text-white">${day}</span> | Heure: <span class="font-bold text-white">${hour}</span></p>
+                    <form id="schedule-form" data-class-id="${classId}" data-key="${key}">
+                         <div>
+                            <label for="subject" class="block text-sm font-medium text-slate-400 mb-1">Matière</label>
+                            <select id="subject" name="subject" required class="w-full bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                                 <option value="">-- Choisir une matière --</option>
+                                ${state.subjects.map(s => `<option value="${s.name}" ${entry?.subject === s.name ? 'selected' : ''}>${s.name}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="mt-8 flex justify-between">
+                             <div>
+                                ${entry ? `<button type="button" id="delete-schedule-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg">Supprimer</button>` : ''}
+                             </div>
+                             <div class="flex">
+                                <button type="button" class="text-slate-400 mr-4" onclick="document.getElementById('app-modal').classList.remove('active')">Annuler</button>
+                                <button type="submit" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-lg">Enregistrer</button>
+                             </div>
+                        </div>
+                    </form>
+                `;
+            },
+            confirmDelete: (action, id, message) => {
+                return `
+                    <h2 class="text-2xl font-bold text-white mb-4">Confirmation requise</h2>
+                    <p class="text-slate-300 mb-6">${message}</p>
+                    <div class="flex justify-end gap-4">
+                         <button type="button" class="bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 px-4 rounded-lg" onclick="document.getElementById('app-modal').classList.remove('active')">Annuler</button>
+                         <button type="button" data-action="${action}" data-id="${id}" class="confirm-delete-btn bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg">Confirmer la suppression</button>
+                    </div>
+                `;
+            }
+        };
+
+
+        // --- SUB-TEMPLATES for Student Detail Tabs ---
+        const studentDetailTabs = {
+            overview: (studentId) => {
+                const student = state.students.find(s => s.id === studentId);
+                const studentClass = state.classes.find(c => c.id === student.classId);
+                const schedule = state.schedule[student.classId] || {};
+                const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+                
+                const studentScheduleEntries = Object.entries(schedule)
+                    .map(([key, value]) => {
+                        const [hour, day] = key.split('_');
+                        return { ...value, hour, day, dayIndex: days.indexOf(day) };
+                    })
+                    .sort((a, b) => {
+                        if (a.dayIndex !== b.dayIndex) {
+                            return a.dayIndex - b.dayIndex;
+                        }
+                        return a.hour.localeCompare(b.hour);
+                    });
+
+                const scheduleByDay = studentScheduleEntries.reduce((acc, entry) => {
+                    (acc[entry.day] = acc[entry.day] || []).push(entry);
+                    return acc;
+                }, {});
+
+                return `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-slate-800 p-6 rounded-xl">
+                        <h3 class="text-xl font-bold text-white mb-4">Emploi du temps de l'élève</h3>
+                        <div class="space-y-6 max-h-[400px] overflow-y-auto pr-2">
+                            ${days.map(day => {
+                                const entries = scheduleByDay[day];
+                                if (!entries || entries.length === 0) return '';
+                                return `
+                                    <div>
+                                        <h4 class="font-bold text-orange-400 mb-2">${day}</h4>
+                                        <ul class="space-y-2">
+                                            ${entries.map(entry => {
+                                                const subjectInfo = state.subjects.find(s => s.name === entry.subject);
+                                                return `
+                                                    <li class="flex items-center bg-slate-700/50 p-3 rounded-lg">
+                                                        <span class="font-bold text-slate-300 w-20">${entry.hour}</span>
+                                                        <div class="w-1 h-8 bg-${subjectInfo?.color || 'gray'}-500/50 rounded-full mx-4"></div>
+                                                        <i data-lucide="${entry.icon || 'book'}" class="w-5 h-5 mr-3 text-${subjectInfo?.color || 'gray'}-400"></i>
+                                                        <span class="font-semibold text-white">${entry.subject}</span>
+                                                    </li>
+                                                `;
+                                            }).join('')}
+                                        </ul>
+                                    </div>
+                                `;
+                            }).join('')}
+                            ${studentScheduleEntries.length === 0 ? '<p class="text-slate-400">Aucun cours programmé.</p>' : ''}
+                        </div>
+                    </div>
+                    <div class="lg:col-span-1 bg-slate-800 p-6 rounded-xl">
+                        <h3 class="text-xl font-bold text-white mb-4">Informations</h3>
+                        <div class="space-y-4">
+                            <div><p class="text-sm text-slate-400">Classe</p><p class="font-bold text-white">${studentClass?.name} (${studentClass?.level})</p></div>
+                            <div><p class="text-sm text-slate-400">Enseignant</p><p class="font-bold text-white">${studentClass?.teacher}</p></div>
+                            <div><p class="text-sm text-slate-400">Contact Parent</p><p class="font-bold text-white">${student.parentContact}</p></div>
+                            <div><p class="text-sm text-slate-400">Badges Obtenus</p><p class="text-2xl">${(student.badges || []).join(' ')}</p></div>
+                        </div>
+                    </div>
+                </div>
+                `;
+            },
+            attendance: (studentId) => {
+                const student = state.students.find(s => s.id === studentId);
+                const studentAttendanceRaw = state.attendance[studentId] || {};
+                
+                const attendedSessions = Object.entries(studentAttendanceRaw)
+                    .filter(([, status]) => status === 'present' || status === 'late')
+                    .map(([date, status]) => ({ date, status }))
+                    .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+                const totalPaidSessions = state.payments
+                    .filter(p => p.studentId === studentId && p.status === 'paid')
+                    .length * SESSIONS_PER_PAYMENT;
+                
+                const attendanceStatusStyles = { 
+                    present: { text: 'Présent', color: 'green', icon: 'check-circle' }, 
+                    late: { text: 'En retard', color: 'yellow', icon: 'clock' } 
+                };
+
+                let htmlChunks = [];
+
+                if (attendedSessions.length === 0) {
+                    htmlChunks.push('<p class="text-slate-400">Aucune donnée de présence.</p>');
+                } else {
+                    for (let i = 0; i < attendedSessions.length; i++) {
+                        const session = attendedSessions[i];
+                        const isPaid = i < totalPaidSessions;
+                        const style = attendanceStatusStyles[session.status];
+                        
+                        let sessionHtml = `
+                        <div class="bg-slate-700/50 p-3 rounded-lg mb-2 flex justify-between items-center">
+                            <div>
+                                <p class="font-bold text-white">${new Date(session.date).toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                                <p class="text-sm text-${style.color}-400 flex items-center"><i data-lucide="${style.icon}" class="w-4 h-4 mr-2"></i>${style.text}</p>
+                            </div>
+                            ${isPaid ? `<span class="bg-green-500/30 text-green-400 font-bold py-1 px-3 rounded-full text-xs">Payé</span>` : `<span class="bg-red-500/30 text-red-400 font-bold py-1 px-3 rounded-full text-xs">Non Payé</span>`}
+                        </div>
+                        `;
+                        
+                        if ((i + 1) % SESSIONS_PER_PAYMENT === 0 && (i + 1) < attendedSessions.length) {
+                             sessionHtml += `
+                                <div class="my-4 border-t-2 border-dashed border-slate-700 flex items-center justify-center">
+                                    <span class="bg-slate-800 px-3 text-slate-500 text-xs font-bold -mt-3">Fin du bloc de ${SESSIONS_PER_PAYMENT} séances</span>
+                                </div>
+                             `;
+                        }
+                        
+                        htmlChunks.push(sessionHtml);
+                    }
+                }
+
+                const finalHtml = htmlChunks.reverse().join('');
+                const { needsPayment } = getAttendancePaymentInfo(studentId);
+
+                return `
+                <div class="bg-slate-800 p-6 rounded-xl">
+                    <h3 class="text-xl font-bold text-white mb-4">Historique de Présence</h3>
+                    ${needsPayment ? `<div class="p-3 mb-3 rounded-lg bg-yellow-500/20 text-yellow-400 text-center font-bold">Paiement requis pour ${student.name}.</div>` : ''}
+                    <div class="max-h-[450px] overflow-y-auto pr-2">
+                        ${finalHtml}
+                    </div>
+                </div>`;
+            },
+            payments: (studentId) => {
+                const studentPayments = state.payments.filter(p => p.studentId === studentId).sort((a,b) => new Date(b.paymentDate) - new Date(a.paymentDate));
+                const paymentStatusStyles = { paid: { text: 'Payé', color: 'green' }, pending: { text: 'En attente', color: 'orange' }, late: { text: 'En retard', color: 'red' } };
+                return `
+                <div class="bg-slate-800 p-6 rounded-xl">
+                    <h3 class="text-xl font-bold text-white mb-4">Archive de Paiements</h3>
+                     <div class="max-h-96 overflow-y-auto pr-2">
+                    ${studentPayments.length > 0 ? studentPayments.map(p => `
+                        <div class="bg-slate-700/50 p-3 rounded-lg mb-2 flex justify-between items-center">
+                            <div>
+                                <p class="font-bold text-white">${p.feeType}</p>
+                                <p class="text-sm text-slate-400">${p.amount.toFixed(2)} TND - Payé le: ${new Date(p.paymentDate).toLocaleDateString('fr-FR')}</p>
+                            </div>
+                            <span class="bg-${paymentStatusStyles[p.status].color}-500/30 text-${paymentStatusStyles[p.status].color}-400 font-bold py-1 px-3 rounded-full text-xs">${paymentStatusStyles[p.status].text}</span>
+                        </div>
+                    `).join('') : '<p class="text-slate-400">Aucun paiement enregistré.</p>'}
+                    </div>
+                </div>`;
+            },
+            grades: (studentId) => {
+                const studentNotesRaw = state.notes[studentId] || {};
+                const studentNotes = Object.values(studentNotesRaw);
+                return `
+                <div class="bg-slate-800 p-6 rounded-xl">
+                     <div class="flex justify-between items-center mb-4">
+                         <h3 class="text-xl font-bold text-white">Notes</h3>
+                         <button data-action="add-grade" data-student-id="${studentId}" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-lg flex items-center"><i data-lucide="plus" class="mr-2"></i> Ajouter une note</button>
+                     </div>
+                     <div class="max-h-96 overflow-y-auto pr-2">
+                         ${studentNotes.length > 0 ? `
+                         <table class="w-full text-left">
+                             <thead><tr class="border-b border-slate-700 text-slate-400"><th class="p-3">Date</th><th class="p-3">Matière</th><th class="p-3">Note</th><th class="p-3">Commentaire</th></tr></thead>
+                             <tbody>
+                             ${studentNotes.sort((a,b) => new Date(b.date) - new Date(a.date)).map(n => `
+                                 <tr class="border-b border-slate-700">
+                                     <td class="p-3">${new Date(n.date).toLocaleDateString('fr-FR')}</td>
+                                     <td class="p-3 font-bold text-white">${n.subject}</td>
+                                     <td class="p-3 font-bold text-lg ${n.grade >= 10 ? 'text-green-400' : 'text-red-400'}">${n.grade}/20</td>
+                                     <td class="p-3 italic text-slate-400">"${n.comment}"</td>
+                                 </tr>
+                             `).join('')}
+                             </tbody>
+                         </table>
+                         ` : '<p class="text-slate-400">Aucune note enregistrée.</p>'}
+                     </div>
+                </div>`;
+            }
+        };
+
+        // --- FONCTIONS DE RENDU (Templates HTML) ---
+        const templates = {
+            dashboard: () => `<h2 class="text-3xl font-bold text-white mb-2">Bienvenue dans votre Station Spatiale !</h2><p class="text-slate-400 mb-8">Voici un aperçu de l'activité de votre école.</p><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"><div class="bg-slate-800 p-6 rounded-xl flex items-center justify-between"><div><p class="text-slate-400 text-sm">Total Élèves</p><p class="text-3xl font-bold text-white">${state.students.length}</p></div><div class="bg-blue-500/20 p-3 rounded-full"><i data-lucide="users" class="text-blue-400"></i></div></div><div class="bg-slate-800 p-6 rounded-xl flex items-center justify-between"><div><p class="text-slate-400 text-sm">Classes Actives</p><p class="text-3xl font-bold text-white">${state.classes.length}</p></div><div class="bg-purple-500/20 p-3 rounded-full"><i data-lucide="planet" class="text-purple-400"></i></div></div><div class="bg-slate-800 p-6 rounded-xl flex items-center justify-between"><div><p class="text-slate-400 text-sm">Présents Aujourd'hui</p><p class="text-3xl font-bold text-white">N/A</p></div><div class="bg-green-500/20 p-3 rounded-full"><i data-lucide="user-check" class="text-green-400"></i></div></div><div class="bg-slate-800 p-6 rounded-xl flex items-center justify-between"><div><p class="text-slate-400 text-sm">Paiements en Retard</p><p class="text-3xl font-bold text-red-500">${state.payments.filter(p => p.status === 'late').length}</p></div><div class="bg-red-500/20 p-3 rounded-full"><i data-lucide="siren" class="text-red-400"></i></div></div></div><div class="grid grid-cols-1 lg:grid-cols-3 gap-8"><div class="lg:col-span-1 bg-slate-800 p-6 rounded-xl"><h3 class="text-xl font-bold text-white mb-4">Accès Rapide</h3><div class="space-y-3"><button data-action="add-student" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center transition-transform hover:scale-105"><i data-lucide="plus-circle" class="mr-2"></i> Ajouter un élève</button><button data-action="generate-report" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center transition-transform hover:scale-105"><i data-lucide="file-text" class="mr-2"></i> Générer un rapport</button></div></div><div class="lg:col-span-2 bg-slate-800 p-6 rounded-xl"><h3 class="text-xl font-bold text-white mb-4">Fil d'actualités</h3><ul class="space-y-4"><li class="flex items-start"><div class="bg-green-500/20 p-2 rounded-full mr-4 mt-1"><i data-lucide="check-circle-2" class="text-green-400"></i></div><div><p class="text-white">Le paiement de la cantine pour <span class="font-bold">Léo Martin</span> a été reçu.</p><p class="text-sm text-slate-400">Il y a 15 minutes</p></div></li><li class="flex items-start"><div class="bg-blue-500/20 p-2 rounded-full mr-4 mt-1"><i data-lucide="calendar-check" class="text-blue-400"></i></div><div><p class="text-white">M. Durand a marqué les présences pour la classe <span class="font-bold">CE1 - Les Comètes</span>.</p><p class="text-sm text-slate-400">Il y a 1 heure</p></div></li></ul></div></div>`,
+            classes: () => `
+                <div class="flex justify-between items-center mb-8">
+                    <h2 class="text-3xl font-bold text-white">Nos Constellations (Classes)</h2>
+                    <button data-action="add-class" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-lg flex items-center">
+                        <i data-lucide="plus-circle" class="mr-2"></i> Ajouter une classe
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    ${state.classes.map(c => `
+                        <div class="bg-slate-800 rounded-xl p-6 hover:shadow-lg hover:shadow-${c.color}-500/20 hover:-translate-y-1 transition-all flex flex-col justify-between">
+                            <div>
+                                <div class="flex justify-between items-start mb-4">
+                                    <div>
+                                        <p class="text-xs text-${c.color}-400 font-bold">${c.level}</p>
+                                        <h3 class="text-2xl font-bold text-white">${c.name}</h3>
+                                    </div>
+                                    <div class="bg-slate-700 p-3 rounded-full">
+                                        <i data-lucide="${c.icon}" class="text-${c.color}-400"></i>
+                                    </div>
+                                </div>
+                                <p class="text-slate-400 mb-4">Enseignant: <span class="font-semibold text-white">${c.teacher}</span></p>
+                                <p class="flex items-center text-sm text-slate-400"><i data-lucide="users" class="w-4 h-4 mr-2"></i><span>${state.students.filter(s => s.classId === c.id).length} élèves</span></p>
+                            </div>
+                            <div class="border-t border-slate-700 mt-4 pt-4 flex items-center justify-end space-x-2">
+                                <button data-action="edit-class" data-id="${c.id}" class="text-slate-400 hover:text-orange-400 p-2 rounded-full bg-slate-700 hover:bg-slate-600" title="Modifier la classe"><i data-lucide="edit" class="w-4 h-4"></i></button>
+                                <button data-action="delete-class-confirmation" data-id="${c.id}" class="text-slate-400 hover:text-red-400 p-2 rounded-full bg-slate-700 hover:bg-slate-600" title="Supprimer la classe"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                <button data-action="view-class" data-id="${c.id}" class="bg-${c.color}-500 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-${c.color}-600 flex-grow text-center">Voir emploi du temps</button>
+                            </div>
+                        </div>`).join('')}
+                </div>`,
+            students: (searchTerm = '') => {
+                const filteredStudents = state.students.filter(s => s.name.toLowerCase().includes(searchTerm.toLowerCase()));
+                return `<h2 class="text-3xl font-bold text-white mb-8">Nos Petites Étoiles (Élèves)</h2><div class="bg-slate-800 p-6 rounded-xl"><div class="flex justify-between items-center mb-4"><div class="relative w-1/3"><i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="student-search" value="${searchTerm}" placeholder="Rechercher un élève..." class="bg-slate-700 border-none rounded-lg w-full py-2 pl-10 text-white focus:ring-2 focus:ring-orange-500"></div><button data-action="add-student" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-lg flex items-center"><i data-lucide="plus-circle" class="mr-2"></i> Ajouter un élève</button></div><table class="w-full text-left"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="p-4">Nom de l'élève</th><th class="p-4">Classe</th><th class="p-4">Contact Parent</th><th class="p-4">Badges</th><th class="p-4">Actions</th></tr></thead><tbody>${filteredStudents.map(s => { const studentClass = state.classes.find(c => c.id === s.classId); return `<tr class="border-b border-slate-700 hover:bg-slate-700/50"><td class="p-4"><button data-action="view-student" data-id="${s.id}" class="flex items-center text-left hover:text-orange-400 transition-colors"><img src="https://placehold.co/40x40/22c55e/white?text=${s.name.charAt(0)}" alt="Avatar" class="rounded-full mr-4" onerror="this.onerror=null;this.src='https://placehold.co/40x40/22c55e/white?text=X';"><span class="font-bold text-white">${s.name}</span></button></td><td class="p-4">${studentClass ? studentClass.name : 'N/A'}</td><td class="p-4">${s.parentContact}</td><td class="p-4 flex items-center space-x-2">${(s.badges || []).map(b => `<span class="text-2xl" title="Badge">${b}</span>`).join('')}</td><td class="p-4"><button data-action="view-student" data-id="${s.id}" class="text-slate-400 hover:text-orange-400 p-2"><i data-lucide="eye"></i></button><button data-action="edit-student" data-id="${s.id}" class="text-slate-400 hover:text-orange-400 p-2 ml-2"><i data-lucide="edit"></i></button><button data-action="delete-student-confirmation" data-id="${s.id}" class="text-slate-400 hover:text-red-500 p-2 ml-2"><i data-lucide="trash-2"></i></button></td></tr>`}).join('')}</tbody></table></div>`
+            },
+            studentDetail: (studentId, activeTab = 'overview') => {
+                const student = state.students.find(s => s.id === studentId);
+                if (!student) return `<p>Élève non trouvé.</p>`;
+                const tabs = [
+                    { id: 'overview', label: 'Vue d\'ensemble', icon: 'activity' },
+                    { id: 'attendance', label: 'Présence', icon: 'user-check' },
+                    { id: 'payments', label: 'Paiements', icon: 'credit-card' },
+                    { id: 'grades', label: 'Notes', icon: 'graduation-cap' }
+                ];
+
+                return `
+                    <div class="flex items-center mb-8">
+                         <button data-action="back-to-students" class="mr-4 text-slate-400 hover:text-white p-2 rounded-full bg-slate-800"><i data-lucide="arrow-left"></i></button>
+                         <img src="https://placehold.co/60x60/22c55e/white?text=${student.name.charAt(0)}" alt="Avatar" class="rounded-full mr-4" onerror="this.onerror=null;this.src='https://placehold.co/60x60/22c55e/white?text=X';">
+                         <div class="flex-grow">
+                             <h2 class="text-3xl font-bold text-white">${student.name}</h2>
+                             <p class="text-slate-400">${state.classes.find(c => c.id === student.classId)?.name || 'N/A'}</p>
+                         </div>
+                         <button data-action="delete-student-confirmation" data-id="${studentId}" class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white font-bold py-2 px-4 rounded-lg flex items-center">
+                            <i data-lucide="trash-2" class="mr-2"></i> Supprimer
+                         </button>
+                    </div>
+                    <div class="border-b border-slate-700 mb-6">
+                        <nav class="flex space-x-8 -mb-px">
+                            ${tabs.map(tab => `
+                                <button data-action="switch-student-tab" data-student-id="${studentId}" data-tab="${tab.id}" class="detail-tab-link flex items-center whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-slate-400 hover:text-orange-400 hover:border-orange-400 ${activeTab === tab.id ? 'active' : 'border-transparent'}">
+                                    <i data-lucide="${tab.icon}" class="mr-2"></i> ${tab.label}
+                                </button>
+                            `).join('')}
+                        </nav>
+                    </div>
+                    <div id="student-detail-content">
+                        ${studentDetailTabs[activeTab](studentId)}
+                    </div>
+                `;
+            },
+            schedule: (classId = state.classes[0]?.id) => {
+                if (!classId) return `<h2 class="text-3xl font-bold text-white mb-8">Carte Céleste (Emploi du temps)</h2><p class="text-slate-400">Veuillez d'abord ajouter une classe.</p>`;
+                const hours = Array.from({length: 12}, (_, i) => `${(i + 8).toString().padStart(2, '0')}:00`);
+                const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+                const scheduleForClass = state.schedule[classId] || {};
+
+                return `
+                    <h2 class="text-3xl font-bold text-white mb-8">Carte Céleste (Emploi du temps)</h2>
+                    <div class="mb-6 flex items-center justify-between flex-wrap gap-4">
+                        <div class="flex items-center">
+                            <label for="class-select" class="text-slate-400 mr-3">Classe:</label>
+                            <select id="class-select" class="bg-slate-700 border-none rounded-lg py-2 px-4 text-white focus:ring-2 focus:ring-orange-500">
+                                ${state.classes.map(c => `<option value="${c.id}" ${c.id === classId ? 'selected' : ''}>${c.name}</option>`).join('')}
+                            </select>
+                        </div>
+                        <button data-action="print-schedule" data-class-id="${classId}" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-lg flex items-center">
+                            <i data-lucide="printer" class="mr-2"></i> Imprimer l'emploi du temps
+                        </button>
+                    </div>
+                    <div class="bg-slate-800 p-4 rounded-xl">
+                        <div class="flex space-x-4 overflow-x-auto pb-4">
+                            ${days.map(day => `
+                                <div class="flex-shrink-0 w-64">
+                                    <h3 class="text-lg font-bold text-center text-white p-3 bg-slate-700 rounded-t-lg">${day}</h3>
+                                    <div class="space-y-1 p-2 bg-slate-900/50 rounded-b-lg">
+                                        ${hours.map(hour => {
+                                            const key = `${hour}_${day}`;
+                                            const entry = scheduleForClass[key];
+                                            if (entry) {
+                                                const subjectInfo = state.subjects.find(s => s.name === entry.subject);
+                                                return `
+                                                    <div class="bg-${subjectInfo?.color || 'gray'}-500/30 rounded-lg p-3 cursor-pointer min-h-[60px] hover:ring-2 ring-${subjectInfo?.color || 'gray'}-400 flex flex-col justify-center" data-action="add-schedule" data-class-id="${classId}" data-key="${key}">
+                                                        <p class="font-bold text-sm text-white">${hour}</p>
+                                                        <div class="flex items-center mt-1">
+                                                            <i data-lucide="${entry.icon || 'book'}" class="w-4 h-4 mr-2 text-${subjectInfo?.color || 'gray'}-400"></i>
+                                                            <span class="text-sm font-semibold">${entry.subject}</span>
+                                                        </div>
+                                                    </div>
+                                                `;
+                                            }
+                                            return `
+                                                <div class="bg-slate-700/50 hover:bg-slate-600/50 rounded-lg p-3 cursor-pointer min-h-[60px] flex items-center justify-start text-slate-500" data-action="add-schedule" data-class-id="${classId}" data-key="${key}">
+                                                    <i data-lucide="plus" class="w-4 h-4 mr-2"></i>
+                                                    <span class="font-bold text-sm">${hour}</span>
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            },
+            payments: () => {
+                let html = `<h2 class="text-3xl font-bold text-white mb-8">Suivi Financier par Élève</h2>`;
+                html += `<div class="flex justify-end mb-6"><button data-action="add-payment" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-lg flex items-center"><i data-lucide="plus-circle" class="mr-2"></i> Ajouter un paiement</button></div>`;
+                
+                html += `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">`;
+
+                state.students.forEach(student => {
+                    const studentPayments = state.payments.filter(p => p.studentId === student.id && p.status === 'paid');
+                    const totalPaid = studentPayments.reduce((sum, p) => sum + p.amount, 0);
+                    const studentClass = state.classes.find(c => c.id === student.classId);
+                    
+                    const { needsPayment, unpaidPresentCount } = getAttendancePaymentInfo(student.id);
+                    
+                    let statusHtml = '';
+                    if (needsPayment) {
+                        statusHtml = `<span class="bg-red-500/30 text-red-400 font-bold py-1 px-3 rounded-full text-xs">Paiement Requis</span>`;
+                    } else {
+                        statusHtml = `<span class="bg-green-500/30 text-green-400 font-bold py-1 px-3 rounded-full text-xs">À jour</span>`;
+                    }
+
+                    html += `
+                        <div class="bg-slate-800 rounded-xl p-6 flex flex-col justify-between hover:-translate-y-1 transition-transform">
+                            <div>
+                                <div class="flex justify-between items-start mb-4">
+                                    <div>
+                                        <h3 class="text-xl font-bold text-white">${student.name}</h3>
+                                        <p class="text-sm text-slate-400">${studentClass?.name}</p>
+                                    </div>
+                                    ${statusHtml}
+                                </div>
+                                <div class="space-y-2 text-sm mb-4 border-t border-slate-700 pt-4">
+                                    <p class="flex justify-between"><span>Total Payé:</span> <span class="font-bold text-white">${totalPaid.toFixed(2)} TND</span></p>
+                                    <p class="flex justify-between"><span>Séances non-couvertes:</span> <span class="font-bold text-white">${unpaidPresentCount}</span></p>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-end space-x-2 mt-4">
+                                <button data-action="add-payment-for-student" data-student-id="${student.id}" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Ajouter Paiement</button>
+                                <button data-action="view-student" data-id="${student.id}" data-initial-tab="payments" class="bg-orange-500 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-orange-600">Voir Détails</button>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `</div>`;
+                return html;
+            },
+            attendance: (classId = state.classes[0]?.id, date = new Date().toISOString().slice(0, 10)) => {
+                if (!classId) return `<h2 class="text-3xl font-bold text-white mb-8">Feuille de Présence</h2><p class="text-slate-400">Veuillez d'abord ajouter une classe.</p>`;
+                const selectedClass = state.classes.find(c => c.id === classId);
+                if (!selectedClass) return `<p>Classe non trouvée.</p>`;
+                const classStudents = state.students.filter(s => s.classId === classId);
+
+                let present = 0, late = 0, absent = 0, unmarked = 0;
+                classStudents.forEach(s => {
+                    const status = state.attendance[s.id]?.[date];
+                    switch(status) {
+                        case 'present': present++; break;
+                        case 'late': late++; break;
+                        case 'absent': absent++; break;
+                        default: unmarked++;
+                    }
+                });
+
+                return `
+                    <h2 class="text-3xl font-bold text-white mb-8">Feuille de Présence</h2>
+                    <div class="flex items-center justify-between mb-6 bg-slate-800 p-4 rounded-xl flex-wrap gap-4">
+                        <div class="flex items-center space-x-4">
+                            <div>
+                                <label for="attendance-class-select" class="text-slate-400 mr-3">Classe:</label>
+                                <select id="attendance-class-select" class="bg-slate-700 border-none rounded-lg py-2 px-4 text-white focus:ring-2 focus:ring-orange-500">
+                                    ${state.classes.map(c => `<option value="${c.id}" ${c.id === classId ? 'selected' : ''}>${c.name}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label for="attendance-date-select" class="text-slate-400 mr-3">Date:</label>
+                                <input type="date" id="attendance-date-select" value="${date}" class="bg-slate-700 border-none rounded-lg py-2 px-3 text-white focus:ring-2 focus:ring-orange-500">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2">
+                            <div class="bg-slate-800 p-6 rounded-xl">
+                                <ul class="space-y-3">
+                                ${classStudents.map(s => {
+                                    const attendanceStatus = state.attendance[s.id]?.[date];
+                                    return `
+                                    <li class="flex items-center justify-between bg-slate-700/50 p-4 rounded-lg">
+                                        <span class="font-bold text-white">${s.name}</span>
+                                        <div class="flex space-x-2">
+                                            <button data-action="mark-attendance" data-student-id="${s.id}" data-date="${date}" data-status="present" class="attendance-btn px-4 py-2 rounded-lg text-sm font-semibold bg-slate-600 hover:bg-green-600 ${attendanceStatus === 'present' ? 'selected-present' : ''}">Présent</button>
+                                            <button data-action="mark-attendance" data-student-id="${s.id}" data-date="${date}" data-status="late" class="attendance-btn px-4 py-2 rounded-lg text-sm font-semibold bg-slate-600 hover:bg-yellow-600 ${attendanceStatus === 'late' ? 'selected-late' : ''}">En retard</button>
+                                            <button data-action="mark-attendance" data-student-id="${s.id}" data-date="${date}" data-status="absent" class="attendance-btn px-4 py-2 rounded-lg text-sm font-semibold bg-slate-600 hover:bg-red-600 ${attendanceStatus === 'absent' ? 'selected-absent' : ''}">Absent</button>
+                                        </div>
+                                    </li>
+                                    `
+                                }).join('')}
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="lg:col-span-1">
+                            <div class="bg-slate-800 p-6 rounded-xl">
+                                <h3 class="text-xl font-bold text-white mb-4">Résumé du jour</h3>
+                                <p class="text-sm text-slate-400 mb-4">${new Date(date + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} - Classe ${selectedClass.name}</p>
+                                <div class="space-y-3">
+                                    <div class="flex justify-between items-center bg-slate-700/50 p-3 rounded-lg"><span class="flex items-center text-green-400"><i data-lucide="check-circle" class="w-4 h-4 mr-2"></i>Présents</span><span class="font-bold text-white">${present}</span></div>
+                                    <div class="flex justify-between items-center bg-slate-700/50 p-3 rounded-lg"><span class="flex items-center text-yellow-400"><i data-lucide="clock" class="w-4 h-4 mr-2"></i>En retard</span><span class="font-bold text-white">${late}</span></div>
+                                    <div class="flex justify-between items-center bg-slate-700/50 p-3 rounded-lg"><span class="flex items-center text-red-400"><i data-lucide="x-circle" class="w-4 h-4 mr-2"></i>Absents</span><span class="font-bold text-white">${absent}</span></div>
+                                    <div class="flex justify-between items-center bg-slate-700/50 p-3 rounded-lg"><span class="flex items-center text-slate-400"><i data-lucide="help-circle" class="w-4 h-4 mr-2"></i>Non marqué</span><span class="font-bold text-white">${unmarked}</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            },
+        };
+
+        // --- FONCTION DE RENDU PRINCIPALE ---
+        function render(section, params = {}) {
+            state.currentSection = section;
+            state.currentParams = params;
+
+            let content = '';
+            mainNav.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active');
+                if (link.dataset.section === section) {
+                    link.classList.add('active');
+                }
+            });
+
+            if (section === 'studentDetail') {
+                 mainNav.querySelector('[data-section="students"]').classList.add('active');
+            }
+
+            switch(section) {
+                case 'dashboard': content = templates.dashboard(); break;
+                case 'classes': content = templates.classes(); break;
+                case 'students': content = templates.students(params.searchTerm); break;
+                case 'studentDetail': content = templates.studentDetail(params.studentId, params.activeTab); break;
+                case 'schedule': content = templates.schedule(params.classId || state.classes[0]?.id); break;
+                case 'payments': content = templates.payments(); break;
+                case 'attendance': content = templates.attendance(params.classId || state.classes[0]?.id, params.date); break;
+                default: content = `<p>Section non trouvée.</p>`;
+            }
+            appContent.innerHTML = content;
+            lucide.createIcons();
+        }
+
+        // --- GESTIONNAIRES D'ACTIONS ---
+        const actions = {
+            'navigate': (el) => render(el.dataset.section),
+            'view-class': (el) => render('schedule', { classId: el.dataset.id }),
+            'view-student': (el) => {
+                const studentId = el.dataset.id;
+                const initialTab = el.dataset.initialTab || 'overview';
+                render('studentDetail', { studentId: studentId, activeTab: initialTab });
+            },
+            'back-to-students': () => render('students'),
+            'switch-student-tab': (el) => {
+                const { studentId, tab } = el.dataset;
+                render('studentDetail', { studentId: studentId, activeTab: tab });
+            },
+            'add-class': () => openModal(modalForms.class()),
+            'edit-class': (el) => openModal(modalForms.class(el.dataset.id)),
+            'delete-class-confirmation': (el) => {
+                const classId = el.dataset.id;
+                const aClass = state.classes.find(c => c.id === classId);
+                if (aClass) {
+                    openModal(modalForms.confirmDelete('delete-class', classId, `Êtes-vous sûr de vouloir supprimer la classe <strong>${aClass.name}</strong> ? Les élèves associés devront être réassignés manuellement.`));
+                }
+            },
+            'delete-class': async (el) => {
+                const classId = el.dataset.id;
+                try {
+                    await deleteDoc(doc(db, "classes", classId));
+                    console.log("Classe supprimée.");
+                } catch (error) {
+                    console.error("Erreur lors de la suppression de la classe: ", error);
+                }
+                closeModal();
+            },
+            'add-student': () => openModal(modalForms.student()),
+            'edit-student': (el) => openModal(modalForms.student(el.dataset.id)),
+            'delete-student-confirmation': (el) => {
+                const studentId = el.dataset.id;
+                const student = state.students.find(s => s.id === studentId);
+                if (student) {
+                    openModal(modalForms.confirmDelete('delete-student', studentId, `Êtes-vous sûr de vouloir supprimer l'élève <strong>${student.name}</strong> ? Toutes les données associées (paiements, présences, notes) seront également effacées. Cette action est irréversible.`));
+                }
+            },
+            'delete-student': async (el) => {
+                const studentId = el.dataset.id;
+                try {
+                    const batch = writeBatch(db);
+                    
+                    batch.delete(doc(db, "students", studentId));
+                    batch.delete(doc(db, "attendance", studentId));
+                    batch.delete(doc(db, "notes", studentId));
+                    
+                    await batch.commit();
+                    console.log("Élève et données associées supprimés.");
+                } catch (error) {
+                    console.error("Erreur lors de la suppression de l'élève: ", error);
+                }
+                closeModal();
+                render('students');
+            },
+            'add-payment': () => openModal(modalForms.payment()),
+            'add-payment-for-student': (el) => {
+                const studentId = el.dataset.studentId;
+                openModal(modalForms.payment(studentId));
+            },
+            'mark-attendance': async (el) => {
+                const { studentId, date, status } = el.dataset;
+                const attendanceRef = doc(db, "attendance", studentId);
+                
+                try {
+                    const attendanceDoc = await getDoc(attendanceRef);
+                    let newAttendanceData = {};
+
+                    if (attendanceDoc.exists()) {
+                        newAttendanceData = attendanceDoc.data();
+                    }
+                    
+                    if (newAttendanceData[date] === status) {
+                        delete newAttendanceData[date];
+                    } else {
+                        newAttendanceData[date] = status;
+                    }
+
+                    await setDoc(attendanceRef, newAttendanceData);
+                    console.log("Présence mise à jour.");
+                } catch (error) {
+                    console.error("Erreur lors de la mise à jour de la présence: ", error);
+                }
+            },
+            'add-schedule': (el) => {
+                const { classId, key } = el.dataset;
+                openModal(modalForms.schedule(classId, key));
+            },
+            'print-schedule': (el) => {
+                const classId = el.dataset.classId;
+                const selectedClass = state.classes.find(c => c.id === classId);
+                if (!selectedClass) return;
+
+                const classStudents = state.students.filter(s => s.classId === classId);
+                const scheduleForClass = state.schedule[classId] || {};
+                const hours = Array.from({length: 10}, (_, i) => `${(i + 8).toString().padStart(2, '0')}:00`);
+                const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
+                
+                const scheduleGridHtml = days.map(day => {
+                    const dayCourses = hours.map(hour => {
+                        const key = `${hour}_${day}`;
+                        const entry = scheduleForClass[key];
+                        if (entry) {
+                            return `<div class="course-card"><div class="course-subject">${entry.subject}</div><div class="course-time">${hour}</div></div>`;
+                        }
+                        return '<div class="course-card empty"></div>';
+                    }).join('');
+                    return `<div class="day-column"><div class="day-header">${day}</div><div class="day-body">${dayCourses}</div></div>`;
+                }).join('');
+
+                const studentListHtml = classStudents.map(student => `<span>${student.name}</span>`).join(' • ');
+
+                const printWindow = window.open('', '_blank');
+                printWindow.document.write(`
+                    <html>
+                        <head>
+                            <title>Emploi du Temps - ${selectedClass.name}</title>
+                            <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+                            <style>
+                                @page { size: A4 landscape; margin: 20mm; }
+                                body { font-family: 'Nunito', sans-serif; background: #fff; color: #0f172a; -webkit-print-color-adjust: exact; }
+                                .container { width: 100%; height: 100%; }
+                                .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #f97316; padding-bottom: 10px; }
+                                .header h1 { font-size: 2.5em; color: #f97316; margin: 0; }
+                                .header h2 { font-size: 1.5em; color: #0f172a; margin: 5px 0; }
+                                .schedule-grid { display: flex; flex-grow: 1; gap: 10px; }
+                                .day-column { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+                                .day-header { text-align: center; font-size: 1.2em; font-weight: 700; padding: 10px; border-radius: 8px; background-color: #ffedd5; color: #f97316; }
+                                .day-body { flex-grow: 1; display: flex; flex-direction: column; gap: 10px; }
+                                .course-card { border-radius: 8px; border: 1px solid #fed7aa; padding: 15px 10px; text-align: center; flex-grow: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #fff; }
+                                .course-card.empty { background: #f8fafc; border-style: dashed; }
+                                .course-subject { font-weight: 700; font-size: 1.1em; color: #1e293b; }
+                                .course-time { font-size: 0.9em; color: #64748b; margin-top: 5px; }
+                                .footer { margin-top: 20px; padding-top: 15px; border-top: 1px solid #fed7aa; text-align: center; }
+                                .footer h3 { margin: 0 0 10px 0; color: #f97316; font-size: 1.2em; }
+                                .footer .student-list { font-size: 0.9em; color: #475569; }
+                            </style>
+                        </head>
+                        <body>
+                            <div class="container">
+                                <div class="header"><h1>Emploi du Temps</h1><h2>Classe: ${selectedClass.name} (${selectedClass.level})</h2></div>
+                                <div class="schedule-grid">${scheduleGridHtml}</div>
+                                <div class="footer"><h3>Liste des Élèves</h3><div class="student-list">${studentListHtml}</div></div>
+                            </div>
+                        </body>
+                    </html>
+                `);
+                printWindow.document.close();
+                setTimeout(() => { printWindow.print(); }, 500);
+            },
+            'generate-report': () => {
+                const reportWindow = window.open('', '_blank');
+                const totalPaidPayments = state.payments.filter(p => p.status === 'paid').reduce((sum, p) => sum + p.amount, 0);
+                const allPaymentsInReport = state.payments.sort((a,b) => new Date(b.paymentDate) - new Date(a.paymentDate));
+                const totalAmountInReport = allPaymentsInReport.reduce((sum, p) => sum + p.amount, 0);
+
+                const paymentRows = allPaymentsInReport.map(p => {
+                    const student = state.students.find(s => s.id === p.studentId);
+                    const statusInfo = { paid: { text: 'Payé', class: 'status-paid' }, pending: { text: 'En attente', class: 'status-pending' } };
+                    const currentStatus = statusInfo[p.status] || { text: p.status, class: '' };
+                    return `<tr><td>${student ? student.name : 'N/A'}</td><td>${p.feeType}</td><td>${p.amount.toFixed(2)} TND</td><td>${new Date(p.paymentDate).toLocaleDateString('fr-FR')}</td><td><span class="${currentStatus.class}">${currentStatus.text}</span></td></tr>`;
+                }).join('');
+
+                const reportHTML = `
+                    <html>
+                        <head><title>Rapport - École Étoilée</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet"><style>body { font-family: 'Nunito', sans-serif; padding: 25px; color: #334155; } .container { max-width: 800px; margin: auto; } .header { text-align: center; margin-bottom: 30px; } .header h1 { color: #0f172a; } .header p { color: #64748b; } h2 { font-size: 1.5em; margin-top: 30px; color: #f97316; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; } table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.9em; } th, td { border: 1px solid #e2e8f0; padding: 12px; text-align: left; } th { background-color: #1e293b; color: white; font-weight: 700; } tr:nth-child(even) { background-color: #f8fafc; } tfoot tr { background-color: #f1f5f9; font-weight: bold; } .summary-box { background-color: #f1f5f9; border-left: 5px solid #f97316; padding: 20px; margin: 20px 0; border-radius: 0 8px 8px 0; } .summary-box p { margin: 8px 0; font-size: 1.1em; } .summary-box strong { color: #1e293b; } .status-paid { color: #16a34a; font-weight: bold; } .status-pending { color: #f59e0b; font-weight: bold; }</style></head>
+                        <body><div class="container"><div class="header"><h1>🚀 Rapport de l'École Étoilée</h1><p>Généré le: ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p></div><h2>Résumé Financier et Scolaire</h2><div class="summary-box"><p><strong>Total des Élèves:</strong> ${state.students.length}</p><p><strong>Total des Classes:</strong> ${state.classes.length}</p><p><strong>Somme Totale des Paiements Réglés:</strong> ${totalPaidPayments.toFixed(2)} TND</p></div><h2>Historique Complet des Paiements</h2><table><thead><tr><th>Élève</th><th>Type de Frais</th><th>Montant</th><th>Date</th><th>Statut</th></tr></thead><tbody>${paymentRows}</tbody><tfoot><tr><td colspan="2" style="text-align: right; font-size: 1.1em;">Total Général</td><td style="font-size: 1.1em;">${totalAmountInReport.toFixed(2)} TND</td><td colspan="2"></td></tr></tfoot></table><h2>Liste des Élèves</h2><table><thead><tr><th>Nom de l'Élève</th><th>Classe</th><th>Contact Parent</th></tr></thead><tbody>${state.students.map(s => `<tr><td>${s.name}</td><td>${state.classes.find(c => c.id === s.classId)?.name || 'N/A'}</td><td>${s.parentContact}</td></tr>`).join('')}</tbody></table></div></body></html>`;
+                reportWindow.document.write(reportHTML);
+                reportWindow.document.close();
+                setTimeout(() => reportWindow.print(), 500);
+            }
+        };
+
+        // --- ÉCOUTEURS D'ÉVÉNEMENTS ---
+        
+        document.body.addEventListener('click', (e) => {
+            const target = e.target.closest('[data-action]');
+            if (target && actions[target.dataset.action]) {
+                e.preventDefault();
+                actions[target.dataset.action](target);
+            }
+        });
+
+        modalCloseBtn.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+            if (e.target.id === 'modal-container') {
+                return;
+            }
+            if (e.target.closest('.confirm-delete-btn')) {
+                const btn = e.target.closest('.confirm-delete-btn');
+                actions[btn.dataset.action](btn);
+                return;
+            }
+            if (e.target === modal) {
+                closeModal();
+            }
+        });
+
+        modal.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+
+            if (form.id === 'class-form') {
+                const id = form.dataset.id || null;
+                const formData = new FormData(form);
+                const classData = {
+                    name: formData.get('name'),
+                    level: formData.get('level'),
+                    teacher: formData.get('teacher'),
+                    color: formData.get('color'),
+                    icon: formData.get('icon'),
+                };
+                try {
+                    if (id) {
+                        await updateDoc(doc(db, "classes", id), classData);
+                    } else {
+                        await addDoc(collection(db, "classes"), classData);
+                    }
+                } catch (error) {
+                    console.error("Erreur avec le document classe: ", error);
+                }
+                closeModal();
+            }
+
+            if (form.id === 'student-form') {
+                const id = form.dataset.id || null;
+                const formData = new FormData(form);
+                const studentData = {
+                    name: formData.get('name'),
+                    classId: formData.get('classId'),
+                    parentContact: formData.get('parentContact'),
+                };
+
+                try {
+                    if (id) {
+                        await updateDoc(doc(db, "students", id), studentData);
+                    } else {
+                        studentData.badges = [];
+                        await addDoc(collection(db, "students"), studentData);
+                    }
+                } catch (error) {
+                    console.error("Erreur avec le document élève: ", error);
+                }
+                closeModal();
+            }
+            
+            if (form.id === 'payment-form') {
+                const formData = new FormData(form);
+                const newPayment = {
+                    studentId: formData.get('studentId'),
+                    feeType: formData.get('feeType'),
+                    amount: parseFloat(formData.get('amount')),
+                    paymentDate: formData.get('paymentDate'),
+                    status: 'paid'
+                };
+                try {
+                    await addDoc(collection(db, "payments"), newPayment);
+                } catch (error) {
+                    console.error("Erreur lors de l'ajout du paiement: ", error);
+                }
+                closeModal();
+            }
+
+            if (form.id === 'schedule-form') {
+                const { classId, key } = form.dataset;
+                const subject = new FormData(form).get('subject');
+                const subjectInfo = state.subjects.find(s => s.name === subject);
+
+                const scheduleRef = doc(db, "schedule", classId);
+                try {
+                    const scheduleDoc = await getDoc(scheduleRef);
+                    let newScheduleData = scheduleDoc.exists() ? scheduleDoc.data() : {};
+                    newScheduleData[key] = { subject, icon: subjectInfo.icon };
+                    await setDoc(scheduleRef, newScheduleData);
+                } catch (error) {
+                    console.error("Erreur avec l'emploi du temps: ", error);
+                }
+                closeModal();
+            }
+        });
+
+        modal.addEventListener('click', async (e) => {
+            if (e.target.id === 'delete-schedule-btn') {
+                const form = e.target.closest('form');
+                const { classId, key } = form.dataset;
+                const scheduleRef = doc(db, "schedule", classId);
+                try {
+                    const scheduleDoc = await getDoc(scheduleRef);
+                    if (scheduleDoc.exists()) {
+                        let scheduleData = scheduleDoc.data();
+                        delete scheduleData[key];
+                        await setDoc(scheduleRef, scheduleData);
+                    }
+                } catch (error) {
+                    console.error("Erreur lors de la suppression de l'entrée: ", error);
+                }
+                closeModal();
+            }
+        });
+
+        appContent.addEventListener('input', (e) => {
+            if (e.target.id === 'student-search') {
+                render('students', { searchTerm: e.target.value });
+            }
+        });
+        
+        appContent.addEventListener('change', (e) => {
+            if (e.target.id === 'class-select') {
+                render('schedule', { classId: e.target.value });
+            }
+            if (e.target.id === 'attendance-class-select' || e.target.id === 'attendance-date-select') {
+                const classId = document.getElementById('attendance-class-select').value;
+                const date = document.getElementById('attendance-date-select').value;
+                render('attendance', { classId: classId, date });
+            }
+        });
+        
+        mainNav.addEventListener('click', (e) => {
+            const navLink = e.target.closest('.nav-link');
+            if (navLink) {
+                e.preventDefault();
+                const section = navLink.dataset.section;
+                const params = section === 'attendance' ? { classId: state.classes[0]?.id, date: new Date().toISOString().slice(0, 10) } : {};
+                render(section, params);
+            }
+        });
+
+        // --- INITIALISATION DE L'APPLICATION (après connexion) ---
+        async function seedSubjects() {
+            const subjectsRef = collection(db, 'subjects');
+            const snapshot = await getDocs(subjectsRef);
+
+            if (snapshot.empty) {
+                console.log('Initialisation de la collection des matières...');
+                const batch = writeBatch(db);
+                const newSubjects = [
+                    { name: 'Français', color: 'blue', icon: 'book-open' },
+                    { name: 'Anglais', color: 'sky', icon: 'globe' },
+                    { name: 'Arabe', color: 'emerald', icon: 'pen-tool' },
+                    { name: 'Théatre', color: 'rose', icon: 'drama' }
+                ];
+
+                newSubjects.forEach(subject => {
+                    const docRef = doc(collection(db, 'subjects'));
+                    batch.set(docRef, subject);
+                });
+
+                await batch.commit();
+                console.log('La collection des matières a été initialisée.');
+            }
+        }
+
+        async function initApp() {
+            loader.style.display = 'flex';
+            await seedSubjects();
+            await syncData();
+            render('dashboard');
+        }
+
+    });
+    </script>
+</body>
+</html>
