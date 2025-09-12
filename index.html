@@ -52,52 +52,119 @@
     </script>
 
     <style>
-        body {
-            font-family: 'Nunito', sans-serif;
-            background-color: #0f172a;
-        }
-        .nav-link.active {
-            background-color: #f97316;
-            color: white;
-        }
-        .detail-tab-link.active {
-            border-color: #f97316;
-            color: #f97316;
-        }
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: #1e293b; }
-        ::-webkit-scrollbar-thumb { background: #f97316; border-radius: 10px; }
-        ::-webkit-scrollbar-thumb:hover { background: #fb923c; }
-        .modal { display: none; }
-        .modal.active { display: flex; }
-        
-        .attendance-btn.selected-present { background-color: #22c55e; color: white; }
-        .attendance-btn.selected-late { background-color: #f59e0b; color: white; }
-        .attendance-btn.selected-absent { background-color: #ef4444; color: white; }
-        .session-paid { 
-            background-color: #166534 !important;
-            color: #dcfce7;
-            border: 1px solid #22c55e;
-        }
-        #loader {
-            display: flex;
-            position: fixed;
-            inset: 0;
-            background-color: rgba(15, 23, 42, 0.9);
-            z-index: 9999;
-            align-items: center;
-            justify-content: center;
-            color: #f97316;
-            font-size: 1.5rem;
-            font-weight: bold;
-        }
-        /* NOUVEAU: Styles pour la page de connexion */
-        #login-page {
-            display: flex;
-        }
-        #main-app {
-            display: none;
-        }
+/* ---
+Thème : Nuit Rose
+Couleur principale : Rose foncé (#db2777)
+Couleur de survol : Rose clair (#f472b6)
+Arrière-plan : Bleu ardoise foncé (#0f172a)
+--- */
+
+/* Styles généraux du corps */
+body {
+    font-family: 'Nunito', sans-serif;
+    background-color: #0f172a;
+    /* Ajout d'une couleur de texte par défaut pour une meilleure lisibilité */
+    color: #cbd5e1; 
+}
+
+/* Liens de navigation */
+.nav-link {
+    /* Amélioration : Ajout d'une transition pour un effet de survol doux */
+    transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.nav-link.active {
+    background-color: #db2777; /* Nouveau : Rose foncé */
+    color: white;
+    border-radius: 8px; /* Amélioration : Coins plus doux */
+    /* Amélioration : Ajout d'une ombre subtile pour un effet de profondeur */
+    box-shadow: 0 4px 14px 0 rgba(219, 39, 119, 0.25);
+}
+
+/* Onglets de détails */
+.detail-tab-link {
+    /* Amélioration : Transition pour les changements de couleur */
+    transition: border-color 0.3s ease, color 0.3s ease;
+}
+
+.detail-tab-link.active {
+    border-color: #db2777; /* Nouveau : Rose foncé */
+    color: #db2777; /* Nouveau : Rose foncé */
+}
+
+/* Barre de défilement personnalisée */
+::-webkit-scrollbar { 
+    width: 8px; 
+    height: 8px; 
+}
+::-webkit-scrollbar-track { 
+    background: #1e293b; 
+}
+::-webkit-scrollbar-thumb { 
+    background: #db2777; /* Nouveau : Rose foncé */
+    border-radius: 10px; 
+}
+::-webkit-scrollbar-thumb:hover { 
+    background: #f472b6; /* Nouveau : Rose plus clair pour le survol */
+}
+
+/* Modale */
+.modal { 
+    display: none; 
+}
+.modal.active { 
+    display: flex; 
+}
+
+/* Boutons de présence (couleurs conservées pour la clarté fonctionnelle) */
+.attendance-btn {
+    transition: all 0.2s ease-in-out;
+}
+.attendance-btn:hover {
+    transform: translateY(-2px);
+}
+.attendance-btn.selected-present { 
+    background-color: #22c55e; 
+    color: white; 
+}
+.attendance-btn.selected-late { 
+    background-color: #f59e0b; 
+    color: white; 
+}
+.attendance-btn.selected-absent { 
+    background-color: #ef4444; 
+    color: white; 
+}
+
+/* État de session payée (couleur verte conservée pour la clarté) */
+.session-paid { 
+    background-color: #166534 !important;
+    color: #dcfce7;
+    border: 1px solid #22c55e;
+}
+
+/* Indicateur de chargement */
+#loader {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.9);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    color: #db2777; /* Nouveau : Rose foncé */
+    font-size: 1.5rem;
+    font-weight: bold;
+}
+
+/* Visibilité des pages */
+#login-page {
+    display: flex;
+}
+#main-app {
+    display: none;
+}
+
     </style>
 </head>
 <body class="text-slate-300">
@@ -1329,3 +1396,4 @@
     </script>
 </body>
 </html>
+
